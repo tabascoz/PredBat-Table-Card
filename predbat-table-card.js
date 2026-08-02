@@ -1,4 +1,4 @@
-async function fetchEntityHistory(hass, entityId, hours = 1) {
+  async function fetchEntityHistory(hass, entityId, hours = 1) {
   const end = new Date();
   const start = new Date(end.getTime() - hours * 3600 * 1000);
   const path = `history/period/${start.toISOString()}?end_time=${end.toISOString()}&filter_entity_id=${entityId}&minimal_response=1&significant_changes_only=1&no_attributes`;
@@ -51,7 +51,7 @@ class PredbatTableCard extends HTMLElement {
     this.config = config;
 
     console.info(
-      `%cPREDBAT-TABLE-CARD %cv1.0.0`,
+      `%cPREDBAT-TABLE-CARD %cv1.0.1`,
       "color: white; background: #3AEE85; padding: 2px 6px; border-radius: 3px; font-weight: bold;",
       "color: #aaa;"
     );
@@ -1741,11 +1741,15 @@ getTimeframeForOverride(timeString) {
             if(!isBothField)
                 newCell.style.backgroundColor = theItem.color;
             if(theItem.color)
-                newCell.style.color = "#000000";
+                // In dark mode, use light text so it's visible on dark backgrounds.
+                // Light mode keeps the original black text on the cell's own background.
+                newCell.style.color = this.getLightMode(darkMode) ? "#E8E8E8" : "#000000";
             useOldSkool = true;
         } else if(!isNonDataColumn) {
-            if(theItem.color)
-                newCell.style.color = theItem.color
+            if(theItem.color) {
+                // Ensure text is readable in dark mode (light mode behaviour is unchanged)
+                newCell.style.color = this.getVisibleColorInDarkMode(theItem.color, darkMode);
+            }
         }
         
         if((isNonDataColumn && this.config.old_skool) || (this.config.old_skool && column === 'import-export-column')) {
@@ -1820,9 +1824,8 @@ getTimeframeForOverride(timeString) {
                     }         
                     newCell.addEventListener('click', () => {
                         this.createPopUpForOverrides(this.getTimeframeForOverride(timestamp.value), timestamp, isAllowed);
-                    });        
-                }          
-                
+                    });
+                }
                 cellResponseArray.push(theItem.value);
             
             }
@@ -2073,17 +2076,19 @@ getTimeframeForOverride(timeString) {
                     stateText = this.adjustStatusFields(stateText);
                     
                     let additionalArrow = "";
-                    newCell.setAttribute('style', 'color: var(--energy-battery-out-color)');
-            
+                    // Default colour for the state cell. In dark mode, ensure it's visible
+                    // against the dark row background. Light mode keeps the original CSS var.
+                    newCell.style.color = this.getLightMode(darkMode) ? "#E8E8E8" : 'var(--energy-battery-out-color)';
+
                     if(theItem.value === "↘" || theItem.value === "↗" || theItem.value === "→"){
                         let tooltip = "Running Normally";
                         additionalArrow = `<ha-icon icon="mdi:home-lightning-bolt" title="${tooltip}" style="--mdc-icon-size: 22px;"></ha-icon>`;
 
-                        newCell.setAttribute('style', `color: ${theItem.color}`);
+                        newCell.style.color = this.getVisibleColorInDarkMode(theItem.color, darkMode);
                     } else if(theItem.value === "↘ ⅎ" || theItem.value === "↗ ⅎ" || theItem.value === "→ ⅎ"){
                         let tooltip = "Running Normally";
                         additionalArrow = `<ha-icon icon="mdi:home-lightning-bolt" title="${tooltip}" style="--mdc-icon-size: 22px;"></ha-icon>`;
-                        newCell.setAttribute('style', `color: ${theItem.color}`);
+                        newCell.style.color = this.getVisibleColorInDarkMode(theItem.color, darkMode);
                     } else if(stateText === "Discharge" || stateText === "Export"){
                             
                             // use force discharge icon
@@ -2093,12 +2098,12 @@ getTimeframeForOverride(timeString) {
                     } else if(stateText === "FreezeDis" || stateText === "FreezeChrg" || stateText === "HoldChrg" || stateText === "NoCharge" || stateText === "FreezeExp"){
                             // use force discharge icon
                             additionalArrow = '<ha-icon icon="mdi:battery-lock" style="" title="Charging Paused"></ha-icon>';
-                            newCell.setAttribute('style', `color: ${theItem.color}`);
+                            newCell.style.color = this.getVisibleColorInDarkMode(theItem.color, darkMode);
                     } else if(stateText === "Charge" || stateText === "Alert Charge"){
                         let tooltip = "Planned Charge";
                         additionalArrow = `<ha-icon icon="mdi:battery-charging-100" title="${tooltip}" style="--mdc-icon-size: 22px;"></ha-icon>`;
                         
-                        newCell.setAttribute('style', 'color: var(--energy-battery-in-color)');                    
+                        newCell.style.color = 'var(--energy-battery-in-color)';
                     }
                     
                     let directionalArrow = this.replaceArrowsWithIcons(theItem.value);
@@ -2264,18 +2269,20 @@ getTimeframeForOverride(timeString) {
     
                 battery = `<ha-icon icon="mdi:${batteryIcon}" style="--mdc-icon-size: 20px;" title="${batteryTitle}"></ha-icon>${batteryArrow}`;
                 
-                newCell.style.paddingLeft = "4px";
-                newCell.style.minWidth = "70px";
-                newCell.style.alignItems = "center";
-                
                 const manualEditIcon = isManualEdit
                   ? '<ha-icon icon="mdi:hand-back-right-outline" style="--mdc-icon-size: 14px; margin-left: 4px;"></ha-icon>'
                   : '';
 
-                if(useOldSkool)
+                if(useOldSkool) {
+                    newCell.style.paddingLeft = "4px";
+                    newCell.style.alignItems = "center";
                     cellResponseArray.push(`<div title="${batteryTitle}">${columnContent}${arrowForLabel[1]}${manualEditIcon}</div>`);
-                else 
-                    cellResponseArray.push(`<div style="width: 70px; align-items: center; display: flex; justify-content: center; margin: 0 auto;"><div class="iconContainerSOC" title="${batteryTitle}">${battery}</div><div style="margin-left: 5px; margin-top: 2px; display:flex; align-items:center;">${columnContent}${manualEditIcon}</div></div>`);                
+                } else {
+                    newCell.style.paddingLeft = "4px";
+                    newCell.style.minWidth = "70px";
+                    newCell.style.alignItems = "center";
+                    cellResponseArray.push(`<div style="width: 70px; align-items: center; display: flex; justify-content: center; margin: 0 auto;"><div class="iconContainerSOC" title="${batteryTitle}">${battery}</div><div style="margin-left: 5px; margin-top: 2px; display:flex; align-items:center;">${columnContent}${manualEditIcon}</div></div>`);
+                }                
                              
             }
             
@@ -2286,9 +2293,9 @@ getTimeframeForOverride(timeString) {
             if(column === "weather-column" || column === "temp-column" || column === "rain-column"){
                 if(theItem.color == "#FFFFFF")
                     newCell.style.color = "var(--primary-text-color)";
-                else 
-                    newCell.style.color = theItem.color;
-                    
+                else
+                    newCell.style.color = this.getVisibleColorInDarkMode(theItem.color, darkMode);
+
                 if (darkMode && useOldSkool)
                     newCell.style.color = "#000000";
             }
@@ -2880,13 +2887,31 @@ convertTimeStampToFriendly(timestamp){
  
     let rowsToReturn = [];
     
+    const normalizeColor = (col, isImportExport) => {
+        if (!col || col.startsWith('var(') || col.startsWith('rgb')) return col;
+        if (col.toUpperCase() === "#FFFFFF") {
+            // White bgcolor has no meaningful text color — inherit from parent.
+            // Old-skool mode uses it as cell background instead.
+            if (this.config.old_skool !== true) {
+                return "inherit";  // Use parent's text color (theme-aware)
+            }
+            return col;  // Old-skool: keep white for cell background
+        }
+        if (this.getLightMode(hassDarkMode) === false && this.config.old_skool !== true) {
+            return this.getDarkenHexColor(col, 30);
+        }
+        return col;
+    };
+    
     // Use the new color fields from Predbat v8.47+ if available, otherwise fall back to computing them
     for (const row of raw.rows) {
         let rowDictionary = {};
-        let color = "#FFFFFF";
+
+        let defaultColor = "#FFFFFF";
         
         // Use Predbat-supplied colors when available (v8.47+), otherwise compute them
-        let pvColor = row.pv_color || color;
+
+        let pvColor = row.pv_color || defaultColor;
         if (!row.pv_color) {
             if(row.pv_forecast >= 0.2) pvColor = "#FFAAAA";
             else if(row.pv_forecast >= 0.1) pvColor = "#FFFF00";
@@ -2898,7 +2923,8 @@ convertTimeStampToFriendly(timestamp){
             else if (row.soc_percent < 50.0) socColor = "#FFFF00";
         }
             
-        let loadColor = row.load_color || color;
+
+        let loadColor = row.load_color || defaultColor;
         if (!row.load_color) {
             if(row.load_forecast >= 0.5) loadColor = "#F18261";
             else if (row.load_forecast >= 0.25) loadColor = "#FFFF00";
@@ -2906,11 +2932,17 @@ convertTimeStampToFriendly(timestamp){
         }
         
         // Use Predbat-supplied state colors (v8.47+ with state_text / state_color)
-        // or fall back to the old "state" field
-        let stateText = row.state_text || row.state || "";
-        let stateColor = row.state_color || color;
-        let state2Text = row.state2_text || null;
-        let state2Color = row.state2_color || null;
+                // or fall back to the old "state" field
+                let stateText = row.state_text || row.state || "";
+                // Decode HTML entities (&darr; → ↘, &uarr; → ↗, &rarr; → →) and strip HTML tags
+                if (stateText.includes('&')) {
+                    const tmp = document.createElement('span');
+                    tmp.innerHTML = stateText;
+                    stateText = tmp.textContent || tmp.innerText || stateText;
+                }
+                let stateColor = row.state_color || defaultColor;
+                let state2Text = row.state2_text || null;
+
         
         if (!row.state_color) {
             if(stateText === "FrzChrg") stateColor = "#EEEEEE";
@@ -2953,33 +2985,39 @@ convertTimeStampToFriendly(timestamp){
             pvValue = "";
             
         // Handle split state (both charging and exporting in the same slot)
-        let displayState = stateText + socArrow;
-        if (row.split && state2Text) {
-            displayState = "Both";  // Will be transformed by getCellTransformationRefactor
-        }
+        let displayState = stateText;  // state_text already includes its own arrow (e.g. "Chrg↗", "↘")
+                if (row.split && state2Text) {
+                    displayState = "Both";  // Will be transformed by getCellTransformationRefactor
+                }
         
-        rowDictionary["time-column"] = {"value": this.convertTimeStampToFriendly(row.time), "color": color};
-        rowDictionary["import-column"] = {"value": String((row.import_rate || 0).toFixed(2)), "color": row.rate_color_import || color};
-        rowDictionary["export-column"] = {"value": String((row.export_rate || 0).toFixed(2)), "color": row.rate_color_export || color};
-        rowDictionary["state-column"] = {"value": displayState, "color": stateColor};
-        rowDictionary["limit-column"] = {"value": String(row.show_limit !== undefined ? row.show_limit : (row.state_target || "")), "color": color};
-        rowDictionary["pv-column"] = {"value": String(pvValue) + "☀", "color": pvColor};
-        rowDictionary["load-column"] = {"value": String(row.load_forecast), "color": loadColor};
-        rowDictionary["soc-column"] = {"value": String(row.soc_percent) + socArrow, "color": socColor};
-        rowDictionary["cost-column"] = {"value": String(trueCost), "color": row.cost_color || color};
-        rowDictionary["total-column"] = {"value": "£" + String((row.total_cost || 0).toFixed(2)), "color": color};
+                rowDictionary["time-column"] = {"value": this.convertTimeStampToFriendly(row.time), "color": normalizeColor(defaultColor, false)};
+                rowDictionary["import-column"] = {"value": String((row.import_rate || 0).toFixed(2)), "color": normalizeColor(row.rate_color_import || defaultColor, true)};
+                rowDictionary["export-column"] = {"value": String((row.export_rate || 0).toFixed(2)), "color": normalizeColor(row.rate_color_export || defaultColor, true)};
+                rowDictionary["state-column"] = {"value": displayState, "color": normalizeColor(stateColor, false)};
+        rowDictionary["limit-column"] = {"value": String(row.show_limit !== undefined ? row.show_limit : (row.state_target || "")), "color": normalizeColor(defaultColor, false)};
+        rowDictionary["pv-column"] = {"value": String(pvValue) + "☀", "color": normalizeColor(pvColor, false)};
+        rowDictionary["load-column"] = {"value": String(row.load_forecast), "color": normalizeColor(loadColor, false)};
+        rowDictionary["soc-column"] = {"value": String(row.soc_percent) + socArrow, "color": normalizeColor(socColor, false)};
+        rowDictionary["cost-column"] = {"value": String(trueCost), "color": normalizeColor(row.cost_color || defaultColor, false)};
+        rowDictionary["total-column"] = {"value": "£" + String((row.total_cost || 0).toFixed(2)), "color": normalizeColor(defaultColor, false)};
         if(row.car_charging !== undefined && row.car_charging !== null)
-            rowDictionary["car-column"] = {"value": String(row.car_charging), "color": row.car_color || color};
+
+            rowDictionary["car-column"] = {"value": String(row.car_charging), "color": normalizeColor(row.car_color || defaultColor, false)};
         if(row.clipped !== undefined && row.clipped !== null)
-            rowDictionary["clip-column"] = {"value": String(row.clipped), "color": row.clipped_color || color};
+
+            rowDictionary["clip-column"] = {"value": String(row.clipped), "color": normalizeColor(row.clipped_color || defaultColor, false)};
         if(row.iboost !== undefined && row.iboost !== null)
-            rowDictionary["iboost-column"] = {"value": String(row.iboost), "color": row.iboost_color || color};
+
+            rowDictionary["iboost-column"] = {"value": String(row.iboost), "color": normalizeColor(row.iboost_color || defaultColor, false)};
         if(row.extra_load !== undefined && row.extra_load !== null)
-            rowDictionary["xload-column"] = {"value": String(row.extra_load), "color": row.extra_color || color};
+
+            rowDictionary["xload-column"] = {"value": String(row.extra_load), "color": normalizeColor(row.extra_color || defaultColor, false)};
         if(row.carbon_intensity !== undefined && row.carbon_intensity !== null)
-            rowDictionary["co2kwh-column"] = {"value": String(row.carbon_intensity), "color": row.carbon_intensity_color || color};
+
+            rowDictionary["co2kwh-column"] = {"value": String(row.carbon_intensity), "color": normalizeColor(row.carbon_intensity_color || defaultColor, false)};
         if(row.total_carbon !== undefined && row.total_carbon !== null)
-            rowDictionary["co2kg-column"] = {"value": String(row.total_carbon), "color": row.carbon_color || color};
+
+            rowDictionary["co2kg-column"] = {"value": String(row.total_carbon), "color": normalizeColor(row.carbon_color || defaultColor, false)};
 
         const num = (x) => Number.isFinite(parseFloat(x)) ? parseFloat(x) : 0;
         const netPower = (
@@ -2989,11 +3027,11 @@ convertTimeStampToFriendly(timestamp){
           num(row?.iboost)
         ).toFixed(2);
         
-        rowDictionary["net-power-column"] = {"value": netPower, "color": color};
+        rowDictionary["net-power-column"] = {"value": netPower, "color": normalizeColor(defaultColor, false)};
         
         // weather forecast
         if(this.forecast){
-            let weatherColor = "#FFFFFF";
+            let weatherColor = normalizeColor("#FFFFFF", false);
             const match = this.findForecastForLabel(this.convertTimeStampToFriendly(row.time), this.forecast);
             if(match !== undefined && match !== null){
                 let matchStore = match;
@@ -3667,10 +3705,37 @@ convertTimeStampToFriendly(timestamp){
       let lightB = Math.min(b - 30, 255);
     
       // Convert the updated RGB values back to HEX
-      let lightHexColor = '#' + ((1 << 24) + (lightR << 16) + (lightG << 8) + lightB).toString(16).slice(1);
-    
+            let lightHexColor = '#' + ((1 << 24) + (lightR << 16) + (lightG << 8) + lightB).toString(16).slice(1);
+
       return lightHexColor;
     }	
+
+    // Returns true if a hex colour is too dark to read on a dark background
+    isColorDarkForDarkMode(hexColor) {
+      if (!hexColor || typeof hexColor !== 'string') return false;
+      // Treat CSS variable / rgb() / named colours as "unknown" - don't override them
+      if (hexColor.startsWith('var(') || hexColor.startsWith('rgb')) return false;
+      if (hexColor === "inherit") return true;
+      // Only process 7-char hex (#RRGGBB)
+      if (hexColor.length !== 7 || !hexColor.startsWith('#')) return false;
+      const r = parseInt(hexColor.slice(1, 3), 16);
+      const g = parseInt(hexColor.slice(3, 5), 16);
+      const b = parseInt(hexColor.slice(5, 7), 16);
+      if (isNaN(r) || isNaN(g) || isNaN(b)) return false;
+      // Perceived brightness using the standard luminance formula
+      const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+      return brightness < 140;
+    }
+
+    // Returns a colour guaranteed to be visible in dark mode if the input is dark.
+    // Light mode behaviour is untouched.
+    getVisibleColorInDarkMode(color, darkMode) {
+      if (!this.getLightMode(darkMode)) return color;
+      if (!color) return color;
+      if (color === "inherit") return "#E8E8E8";
+      if (this.isColorDarkForDarkMode(color)) return "#E8E8E8";
+      return color;
+    }
 
     getVibrantColor(hexColor, percent) {
       // Convert HEX color to RGB
