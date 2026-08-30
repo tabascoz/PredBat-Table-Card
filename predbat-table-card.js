@@ -2944,7 +2944,7 @@ convertTimeStampToFriendly(timestamp){
           "→"
         );
         
-        let trueCost = row.cost_change + " p " + costArrow;
+        let trueCost = "£ " + row.cost_change + costArrow;
         if(row.cost_change === 0)
             trueCost = "→";
         
