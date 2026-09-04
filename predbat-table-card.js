@@ -51,7 +51,7 @@ class PredbatTableCard extends HTMLElement {
     this.config = config;
 
     console.info(
-      `%cPREDBAT-TABLE-CARD %cv1.0.1`,
+      `%cPREDBAT-TABLE-CARD %cv2.0.1-beta`,
       "color: white; background: #3AEE85; padding: 2px 6px; border-radius: 3px; font-weight: bold;",
       "color: #aaa;"
     );
@@ -570,6 +570,14 @@ class PredbatTableCard extends HTMLElement {
   
   async processAndRender(hass){
     
+    // Prevent concurrent renders that could corrupt HA's rendering pipeline
+    if (this._renderPromise) {
+      return this._renderPromise;
+    }
+    
+    this._renderPromise = (async () => {
+      try {
+    
     let prefix = this.config.entity.match(/^[^.]+/)[0];     
     if(prefix === "sensor")
       prefix = "predbat";      
@@ -878,7 +886,7 @@ class PredbatTableCard extends HTMLElement {
             lastUpdateHeaderDiv.classList.add('lastUpdateRow');
             lastUpdateHeaderDiv.innerHTML = `<b>Plan Last Updated:</b> ${time}. Duration: ${this._lastOnText}`;
             
-            if(hass.states[predbatActiveEntityId].state === "on"){
+            if(hass.states[predbatActiveEntityId]?.state === "on"){
                 //console.log("Switch: " + hass.states['switch.predbat_active'].state);
                 lastUpdateHeaderDiv.innerHTML += `<ha-icon class="icon-spin" icon="mdi:loading" style="--mdc-icon-size: 18px; margin-left: 4px;" title="Generating next plan"></ha-icon>`;
             }
@@ -900,11 +908,28 @@ class PredbatTableCard extends HTMLElement {
     const styleTag = document.createElement('style');
 	styleTag.innerHTML = this.getStyles(this.getLightMode(hass.themes.darkMode));
 	this.content.appendChild(styleTag);      
+
+      } catch (error) {
+        console.error("Predbat Table Card: Error rendering plan:", error);
+        if (this.content) {
+          this.renderError("An error occurred while rendering the Predbat plan. Check the browser console for details.");
+        }
+      } finally {
+        this._renderPromise = null;
+      }
+    })();
   }
   
   createVersionLabelsForFooter(entity, label, cardContext){
-        const version = this._hass.states[entity].attributes.installed_version;
-        const latestVersion = this._hass.states[entity].attributes.latest_version;
+        const entityState = this._hass?.states?.[entity];
+        if (!entityState?.attributes) {
+          const div = document.createElement('div');
+          div.classList.add('versionRow');
+          div.innerHTML = `<b>${label}:</b> unknown`;
+          return div;
+        }
+        const version = entityState.attributes.installed_version;
+        const latestVersion = entityState.attributes.latest_version;
         
         let lastUpdateHeaderDiv = document.createElement('div');
         
