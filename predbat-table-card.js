@@ -1037,7 +1037,7 @@ getTimeframeForOverride(timeString) {
     prefix = "predbat";
   
   const predBatVersion =
-    this._hass.states[`update.${prefix}_version`].attributes.installed_version;
+    this._hass.states[`update.${prefix}_version`]?.attributes?.installed_version || "v0.0.0";
 
   // Match either "Wed 08:05" or "08:05"
   const match = timeString.match(/^(?:(\w{3})\s)?(\d{2}):(\d{2})$/);
@@ -1046,9 +1046,6 @@ getTimeframeForOverride(timeString) {
   const day = match[1] || null;
   let hours = parseInt(match[2], 10);
   let minutes = parseInt(match[3], 10);
-
-  // Floor to the nearest half hour
-  minutes = minutes >= 30 ? 30 : 0;
 
   const hh = String(hours).padStart(2, "0");
   const mm = String(minutes).padStart(2, "0");
