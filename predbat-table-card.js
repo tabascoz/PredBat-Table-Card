@@ -51,7 +51,7 @@ class PredbatTableCard extends HTMLElement {
     this.config = config;
 
     console.info(
-      `%cPREDBAT-TABLE-CARD %cv2.0.1-beta`,
+      `%cPREDBAT-TABLE-CARD %cv2.0.1-beta.3`,
       "color: white; background: #3AEE85; padding: 2px 6px; border-radius: 3px; font-weight: bold;",
       "color: #aaa;"
     );
@@ -566,6 +566,10 @@ class PredbatTableCard extends HTMLElement {
       await this.unsubscribe();
       this.unsubscribe = null;
     }
+    if (this._refreshTimer) {
+      clearTimeout(this._refreshTimer);
+      this._refreshTimer = null;
+    }
   }
   
   async processAndRender(hass){
@@ -1064,6 +1068,14 @@ getTimeframeForOverride(timeString) {
       return entityState.replace(/^\+/, '').split(',');
   }
   
+  _scheduleRefresh(delayMs = 10000) {
+    if (this._refreshTimer) clearTimeout(this._refreshTimer);
+    this._refreshTimer = setTimeout(() => {
+      this._refreshTimer = null;
+      if (this._hass) this.processAndRender(this._hass);
+    }, delayMs);
+  }
+  
     createButtonForOverrides(entityObject, timeForSelectOverride, iconSize, textColor, hideLabel, isAllowed, fromPopup = false) {
       
       let prefix = this.config.entity.match(/^[^.]+/)[0];     
@@ -1148,6 +1160,8 @@ getTimeframeForOverride(timeString) {
               iconEl.style.opacity = iconOpacityOff;
               iconEl.style.color = iconColorOff;
               if (snowflakeIcon) snowflakeIcon.style.color = snowIconColorOff;
+
+              this._scheduleRefresh();
             } else {
               if (fromPopup) {
                 const openCloseButton = document.querySelector('#custom-modal-overlay #modal-close-btn');
@@ -1211,6 +1225,8 @@ getTimeframeForOverride(timeString) {
                         option: time
                       });
                     }
+                    
+                    this._scheduleRefresh();
                   } else {
                     iconEl.style.opacity = iconOpacityOn;
                     iconEl.style.color = iconColorOn;
@@ -1220,6 +1236,8 @@ getTimeframeForOverride(timeString) {
                       entity_id: entityObject.entityName,
                       option: timeForSelectOverride
                     });
+                    
+                    this._scheduleRefresh();
                   }
             }
         });
@@ -1503,6 +1521,8 @@ getTimeframeForOverride(timeString) {
             option: entry,
           });
         }
+
+        this._scheduleRefresh();
 
         closeModal();
       });
